@@ -19,6 +19,7 @@ from routers import (
     farms,
     fields,
     missions,
+    treatments,
 )
 
 
@@ -65,3 +66,4 @@ app.include_router(camera_analysis.router)
 app.include_router(farms.router)
 app.include_router(fields.router)
 app.include_router(missions.router)
+app.include_router(treatments.router)

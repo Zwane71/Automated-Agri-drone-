@@ -1,5 +1,5 @@
 
-from datetime import datetime
+from pydantic import BaseModel, ConfigDict, Field
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict
@@ -19,6 +19,13 @@ from core.treatment_models import (
 router = APIRouter(
     prefix="/api/v1/treatments",
     tags=["Treatments"],
+)
+SAFETY_DISCLAIMER = (
+    "AI-generated disease identification and treatment guidance may be "
+    "incorrect. Results are provided for informational purposes and should "
+    "not replace professional agricultural advice. Confirm the disease "
+    "before applying any treatment. Always follow product label instructions "
+    "and local agricultural regulations."
 )
 
 
@@ -53,7 +60,7 @@ class TreatmentRead(BaseModel):
     active_ingredient: str | None
     requires_label_confirmation: bool
     is_verified: bool
-    sources: list[TreatmentSourceRead] = []
+    sources: list[TreatmentSourceRead] = Field(default_factory=list)
 
 
 class DiseaseRead(BaseModel):
@@ -64,12 +71,12 @@ class DiseaseRead(BaseModel):
     symptoms: str | None
     prevention: str | None
     when_to_seek_help: str | None
-    treatments: list[TreatmentRead] = []
-
+    disclaimer: str = SAFETY_DISCLAIMER
+    treatments: list[TreatmentRead] = Field(default_factory=list)
 
 class CropDiseaseRead(CropRead):
-    diseases: list[DiseaseRead] = []
-
+    disclaimer: str = SAFETY_DISCLAIMER
+    diseases: list[DiseaseRead] = Field(default_factory=list)
 
 @router.get("/crops", response_model=list[CropRead])
 def list_treatment_crops(
