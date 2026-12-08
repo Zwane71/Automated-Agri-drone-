@@ -58,6 +58,22 @@ class AnalysisRecord(Base):
         nullable=False,
     )
 
+    farmer_review_status: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="PENDING",
+        server_default="PENDING",
+    )
+
+    farmer_reviewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    farmer_review_note: Mapped[str | None] = mapped_column(
+        String(1000),
+        nullable=True,
+    )
     
     image_path: Mapped[str | None] = mapped_column(
         String(500),

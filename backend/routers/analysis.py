@@ -1,4 +1,6 @@
 
+from datetime import datetime, timezone
+from pydantic import BaseModel
 from sqlalchemy import select, desc
 from fastapi import (
     APIRouter,
@@ -29,6 +31,10 @@ router = APIRouter(
     prefix="/api/v1/analysis",
     tags=["Analysis"],
 )
+
+class FarmerReviewRequest(BaseModel):
+    status: str
+    note: str | None = None
 
 
 @router.post("/full")
@@ -163,6 +169,13 @@ def get_analysis_history(
             "disease_count": record.disease_count,
             "results": record.results,
             "created_at": record.created_at.isoformat(),
+            "farmer_review_status": record.farmer_review_status,
+            "farmer_reviewed_at": (
+                record.farmer_reviewed_at.isoformat()
+                if record.farmer_reviewed_at
+                else None
+            ),
+            "farmer_review_note": record.farmer_review_note,
         }
         for record in records
     ]
@@ -218,3 +231,45 @@ def get_analysis_image(
         media_type="image/jpeg",
         filename=f"analysis-{record.id}.jpg",
     )
+@router.put("/history/{record_id}/review")
+def review_analysis(
+    record_id: int,
+    review: FarmerReviewRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if review.status not in {"CONFIRMED", "DISPUTED"}:
+        raise HTTPException(
+            status_code=400,
+            detail="Status must be CONFIRMED or DISPUTED.",
+        )
+
+    record = db.scalar(
+        select(AnalysisRecord).where(
+            AnalysisRecord.id == record_id,
+            AnalysisRecord.owner_id == current_user.id,
+        )
+    )
+
+    if record is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Analysis record not found.",
+        )
+
+    record.farmer_review_status = review.status
+    record.farmer_reviewed_at = datetime.now(timezone.utc)
+    record.farmer_review_note = (
+        review.note.strip() if review.note else None
+    )
+
+    db.commit()
+    db.refresh(record)
+
+    return {
+        "message": "Your review has been saved.",
+        "analysis_record_id": record.id,
+        "farmer_review_status": record.farmer_review_status,
+        "farmer_reviewed_at": record.farmer_reviewed_at.isoformat(),
+        "farmer_review_note": record.farmer_review_note,
+    }
