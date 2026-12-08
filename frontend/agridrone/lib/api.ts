@@ -300,6 +300,10 @@ export interface AnalysisHistoryRecord {
   disease_count: number;
   results: AnalysisResult;
   created_at: string;
+
+  farmer_review_status: "PENDING" | "CONFIRMED" | "DISPUTED";
+  farmer_reviewed_at: string | null;
+  farmer_review_note: string | null;
 }
 
 export async function getAnalysisHistory(): Promise<
@@ -461,6 +465,30 @@ async function managementRequest<T>(
 }
 
 /* Farms */
+
+export interface FarmerReviewInput {
+  status: "CONFIRMED" | "DISPUTED";
+  note?: string | null;
+}
+
+export interface FarmerReviewResponse {
+  message: string;
+  analysis_record_id: number;
+  farmer_review_status: "CONFIRMED" | "DISPUTED";
+  farmer_reviewed_at: string;
+  farmer_review_note: string | null;
+}
+
+export function reviewAnalysis(
+  recordId: number,
+  data: FarmerReviewInput
+): Promise<FarmerReviewResponse> {
+  return managementRequest<FarmerReviewResponse>(
+    `/api/v1/analysis/history/${recordId}/review`,
+    "PUT",
+    data
+  );
+}
 
 export function getFarms(): Promise<Farm[]> {
   return managementRequest<Farm[]>("/api/v1/farms");

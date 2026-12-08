@@ -7,6 +7,7 @@ import { ChevronDown, History, Printer, ArrowRight } from "lucide-react";
 import {
   getAnalysisHistory,
   getFarms,
+  reviewAnalysis,
   type Farm,
   type AnalysisHistoryRecord,
 } from "@/lib/api";
@@ -76,6 +77,9 @@ export default function AnalysisHistory({
 
   const [fieldNames, setFieldNames] = useState<Record<number, string>>({});
 
+  const [reviewNote, setReviewNote] = useState("");
+  const [savingReviewId, setSavingReviewId] = useState<number | null>(null);
+
   const loadHistory = useCallback(async () => {
   setLoading(true);
   setError(null);
@@ -120,6 +124,44 @@ export default function AnalysisHistory({
   useEffect(() => {
     void loadHistory();
   }, [loadHistory, refreshKey]);
+
+  const submitFarmerReview = async (
+  record: AnalysisHistoryRecord,
+  status: "CONFIRMED" | "DISPUTED"
+) => {
+  setSavingReviewId(record.id);
+  setError(null);
+
+  try {
+    const response = await reviewAnalysis(record.id, {
+      status,
+      note: reviewNote.trim() || null,
+    });
+
+    setRecords((previousRecords) =>
+      previousRecords.map((item) =>
+        item.id === record.id
+          ? {
+              ...item,
+              farmer_review_status: response.farmer_review_status,
+              farmer_reviewed_at: response.farmer_reviewed_at,
+              farmer_review_note: response.farmer_review_note,
+            }
+          : item
+      )
+    );
+
+    setReviewNote("");
+  } catch (err) {
+    setError(
+      err instanceof Error
+        ? err.message
+        : "Could not save your review."
+    );
+  } finally {
+    setSavingReviewId(null);
+  }
+};
 
   const viewFullReport = async (record: AnalysisHistoryRecord) => {
     // Open the window before awaiting anything to avoid popup blockers.
@@ -546,6 +588,81 @@ export default function AnalysisHistory({
 
                 {expanded && (
                   <div className="border-t border-white/10 p-4">
+                  <div className="mb-5 rounded-xl border border-white/10 bg-white/[0.03] p-4">
+                    <h3 className="text-sm font-semibold text-white">
+                      Farmer Review
+                    </h3>
+
+                    <p className="mt-1 text-xs text-white/50">
+                      Check the AI findings and tell us whether you agree with the result.
+                    </p>
+
+                    <div className="mt-3">
+                      <span
+                        className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${
+                          record.farmer_review_status === "CONFIRMED"
+                            ? "bg-emerald-400/10 text-emerald-400"
+                            : record.farmer_review_status === "DISPUTED"
+                            ? "bg-red-400/10 text-red-400"
+                            : "bg-yellow-400/10 text-yellow-400"
+                        }`}
+                      >
+                        {record.farmer_review_status === "CONFIRMED"
+                          ? "Farmer confirmed"
+                          : record.farmer_review_status === "DISPUTED"
+                          ? "Farmer disputed"
+                          : "Awaiting farmer review"}
+                      </span>
+                    </div>
+
+                    {record.farmer_reviewed_at && (
+                      <p className="mt-2 text-xs text-white/40">
+                        Reviewed:{" "}
+                        {new Date(record.farmer_reviewed_at).toLocaleString()}
+                      </p>
+                    )}
+
+                    {record.farmer_review_note && (
+                      <p className="mt-2 text-sm text-white/70">
+                        <span className="font-medium">Your note:</span>{" "}
+                        {record.farmer_review_note}
+                      </p>
+                    )}
+
+                    <textarea
+                      value={reviewNote}
+                      onChange={(event) => setReviewNote(event.target.value)}
+                      maxLength={1000}
+                      rows={3}
+                      placeholder="Optional: Explain why you agree or disagree..."
+                      className="mt-4 w-full rounded-lg border border-white/10 bg-black/20 p-3 text-sm text-white placeholder:text-white/30 focus:border-emerald-500 focus:outline-none"
+                    />
+
+                    <div className="mt-3 flex flex-wrap gap-3">
+                      <button
+                        type="button"
+                        disabled={savingReviewId !== null}
+                        onClick={() => void submitFarmerReview(record, "CONFIRMED")}
+                        className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {savingReviewId === record.id ? "Saving..." : "Confirm Result"}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={savingReviewId !== null}
+                        onClick={() => void submitFarmerReview(record, "DISPUTED")}
+                        className="rounded-lg border border-red-400/30 px-4 py-2 text-sm font-medium text-red-300 transition hover:bg-red-400/10 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        Dispute Result
+                      </button>
+                    </div>
+
+                    <p className="mt-3 text-xs text-white/40">
+                      Your review records your opinion. It does not mean the AI
+                      identification has been independently verified by an expert.
+                    </p>
+                  </div>
                     <div className="mb-4 flex justify-end">
                       <button
                         type="button"
